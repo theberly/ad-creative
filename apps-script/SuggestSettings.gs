@@ -161,3 +161,13 @@ function compareWithMasterPreview() {
   Logger.log('比對完成：客戶清單 ' + Object.keys(listed).length + ' 家，有差異 ' + diff + ' 家');
   Logger.log('主檔「服務中」但不在客戶清單：' + (notListed.join('、') || '（無）'));
 }
+
+// 每天早上 6～7 點自動把客戶主檔同步到客戶清單（只更新狀態／負責人、新增客戶；不建工作 Sheet）。可重複執行，不會建出多個。
+function installDailySyncClients() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'syncClientsApply') { Logger.log('已有排程，先移除舊的：' + t.getUniqueId()); ScriptApp.deleteTrigger(t); }
+  });
+  ScriptApp.newTrigger('syncClientsApply').timeBased().everyDays(1).atHour(6).inTimezone('Asia/Taipei').create();
+  Logger.log('已建立：每天 06:00～07:00（台北）自動執行 syncClientsApply');
+  ScriptApp.getProjectTriggers().forEach(function (t) { Logger.log('目前排程：' + t.getHandlerFunction() + '｜' + t.getEventType()); });
+}
