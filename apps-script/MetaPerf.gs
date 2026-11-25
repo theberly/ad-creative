@@ -2,8 +2,16 @@
 const META_API = 'https://graph.facebook.com/v23.0/';
 const CC_META_ACT = 'act_2093852258108102';
 
+// 創創在經緯的 BM，主 token（META_TOKEN）看不到它的帳號；perf-summary 也是另外用 META_TOKEN_創創。
+// 要讀創創的帳號時，若有設指令碼屬性 META_TOKEN_創創 就用它，沒有就退回主 token。
+function metaTokenFor_(path) {
+  const props = PropertiesService.getScriptProperties();
+  if (String(path).indexOf(CC_META_ACT) >= 0) { const t = props.getProperty('META_TOKEN_創創'); if (t) return t; }
+  return props.getProperty('META_TOKEN');
+}
+
 function metaGet_(path, params) {
-  const token = PropertiesService.getScriptProperties().getProperty('META_TOKEN');
+  const token = metaTokenFor_(path);
   if (!token) throw new Error('找不到指令碼屬性 META_TOKEN');
   const q = Object.keys(params || {}).map(function (k) { return k + '=' + encodeURIComponent(params[k]); }).join('&');
   const url = path.indexOf('https://') === 0 ? path : META_API + path + '?' + q + '&access_token=' + encodeURIComponent(token);
