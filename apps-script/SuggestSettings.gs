@@ -67,14 +67,18 @@ function suggestSettings_(apply, only) {
 // 把 C 欄 AI 建議搬進 B 欄（B 欄已有內容的不動），搬過的 C 欄清掉
 function moveSuggestToBPreview() { moveSuggestToB_(false); }
 function moveSuggestToBApply() { moveSuggestToB_(true); }
+// 不含選舉廣告客戶（使用者指定：北屯新璿擇的建議不搬）
+function moveSuggestToBExceptElectionPreview() { moveSuggestToB_(false, ['北屯新璿擇']); }
+function moveSuggestToBExceptElectionApply() { moveSuggestToB_(true, ['北屯新璿擇']); }
 
-function moveSuggestToB_(apply) {
+function moveSuggestToB_(apply, skip) {
   const tag = apply ? '' : '[預覽] ';
   const v = SpreadsheetApp.getActive().getSheetByName('客戶清單').getDataRange().getDisplayValues();
   const iW = v[0].indexOf('工作 Sheet');
   v.slice(1).forEach(function (r) {
     const name = r[0];
     if (!name || !r[iW]) return;
+    if (skip && skip.indexOf(name) >= 0) return;
     const st = SpreadsheetApp.openById(workSheetIdOf_(name)).getSheetByName('設定');
     const sv = st.getDataRange().getDisplayValues();
     const moved = [], kept = [];
