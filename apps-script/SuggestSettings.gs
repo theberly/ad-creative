@@ -123,3 +123,41 @@ function fixRefCostLabel_(apply) {
   });
   Logger.log((apply ? '已改 ' : '[預覽] 會改 ') + total + ' 列｜例：' + sample);
 }
+
+// 唯讀比對：總表「客戶清單」＆各工作 Sheet「設定」 vs 成效摘要設定表「客戶主檔」。不寫入任何東西。
+function compareWithMasterPreview() {
+  const mv = SpreadsheetApp.openById(SETTINGS_ID).getSheetByName('客戶主檔').getDataRange().getDisplayValues();
+  const hi = mv.findIndex(function (r) { return r[0] === '報表單位'; });
+  const mh = mv[hi].map(function (k) { return String(k).trim(); });
+  const master = {};
+  mv.slice(hi + 1).forEach(function (r) { if (r[0]) { const o = {}; mh.forEach(function (k, i) { if (k) o[k] = r[i]; }); master[r[0]] = o; } });
+  const lv = SpreadsheetApp.getActive().getSheetByName('客戶清單').getDataRange().getDisplayValues();
+  const lh = lv[0], c = function (r, k) { return String(r[lh.indexOf(k)] || '').trim(); };
+  const names = function (s) { return splitNames_(s).sort().join('、'); };
+  const digits = function (s) { return String(s || '').replace(/\D/g, ''); };
+  Logger.log('客戶清單欄位：' + lh.join('｜'));
+  Logger.log('客戶主檔欄位：' + mh.filter(String).join('｜'));
+  let diff = 0, listed = {};
+  lv.slice(1).forEach(function (r) {
+    const n = r[0]; if (!n) return; listed[n] = 1;
+    const m = master[n];
+    if (!m) { Logger.log('✗ ' + n + '：客戶主檔裡找不到同名的報表單位'); diff++; return; }
+    const out = [];
+    if (c(r, '狀態') !== String(m['狀態'] || '').trim()) out.push('狀態 清單=' + c(r, '狀態') + '／主檔=' + m['狀態']);
+    if (names(c(r, 'Meta 負責')) !== names(m['撰寫者(Meta)'])) out.push('Meta負責 清單=' + c(r, 'Meta 負責') + '／主檔=' + m['撰寫者(Meta)']);
+    if (names(c(r, 'Google 負責')) !== names(m['撰寫者(Google)'])) out.push('Google負責 清單=' + c(r, 'Google 負責') + '／主檔=' + m['撰寫者(Google)']);
+    const mm = String(c(r, '工作 Sheet')).match(/\/d\/([^/]+)/);
+    if (mm) {
+      try {
+        const sv = SpreadsheetApp.openById(mm[1]).getSheetByName('設定').getDataRange().getDisplayValues();
+        const g = function (k) { const x = sv.find(function (q) { return q[0] === k; }); return x ? x[1] : ''; };
+        if (digits(g('Google 帳號 ID')) !== digits(m['Google 帳號 ID'])) out.push('工作Sheet Google ID=' + g('Google 帳號 ID') + '／主檔=' + m['Google 帳號 ID']);
+        if (digits(g('Meta 帳號 ID')) !== digits(m['Meta 廣告帳號 ID'])) out.push('工作Sheet Meta ID=' + g('Meta 帳號 ID') + '／主檔=' + m['Meta 廣告帳號 ID']);
+      } catch (e) { out.push('工作Sheet 讀不到：' + e.message); }
+    }
+    if (out.length) { diff++; Logger.log('△ ' + n + '：' + out.join('；')); }
+  });
+  const notListed = Object.keys(master).filter(function (n) { return !listed[n] && String(master[n]['狀態'] || '').trim() === '服務中'; });
+  Logger.log('比對完成：客戶清單 ' + Object.keys(listed).length + ' 家，有差異 ' + diff + ' 家');
+  Logger.log('主檔「服務中」但不在客戶清單：' + (notListed.join('、') || '（無）'));
+}
