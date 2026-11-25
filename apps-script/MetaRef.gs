@@ -206,3 +206,36 @@ function importAllMetaRef_(apply) {
   });
   Logger.log('全部處理完');
 }
+
+
+// 更新參考資料（2026-11-25 新增）：已經有參考資料的客戶也再從 Meta 撈一次，只加「內容沒出現過」的新廣告
+// （importMetaPerfRef_ 本來就會略過重複的內容；舊的列一個字都不動，也不重新標記成效好）。
+// 一次最多跑約 4 分鐘；沒跑完就再執行一次，會接著做（進度記在指令碼屬性 REFRESH_DONE，全部做完自動清掉）。
+function refreshAllMetaRefPreview() { refreshAllMetaRef_(false); }
+function refreshAllMetaRefApply() { refreshAllMetaRef_(true); }
+
+function refreshAllMetaRef_(apply) {
+  const props = PropertiesService.getScriptProperties();
+  const doneKey = 'REFRESH_DONE';
+  let done = {};
+  try { done = JSON.parse(props.getProperty(doneKey) || '{}'); } catch (e) { done = {}; }
+  const v = SpreadsheetApp.getActive().getSheetByName('客戶清單').getDataRange().getDisplayValues();
+  const iW = v[0].indexOf('工作 Sheet');
+  const t0 = Date.now();
+  let stop = false, left = 0;
+  v.slice(1).forEach(function (r) {
+    const name = r[0];
+    if (!name || !r[iW]) return;
+    if (!/^act_\d+$/.test(metaActOf_(name))) return;
+    if (apply && done[name]) return;
+    if (stop) { left++; return; }
+    if (Date.now() - t0 > 240000) { stop = true; left++; return; }
+    Logger.log('=== ' + name);
+    try {
+      importMetaPerfRef_(name, REF_EXCLUDE[name] || null, apply);
+      if (apply) { done[name] = 1; props.setProperty(doneKey, JSON.stringify(done)); }
+    } catch (e) { Logger.log('✗ ' + name + '：' + e.message); }
+  });
+  if (stop) Logger.log('⏸ 時間快到了，還有 ' + left + ' 家沒處理，請再執行一次（會接著做）');
+  else { Logger.log('全部處理完'); if (apply) props.deleteProperty(doneKey); }
+}
