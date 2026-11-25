@@ -239,3 +239,7 @@ function refreshAllMetaRef_(apply) {
   if (stop) Logger.log('⏸ 時間快到了，還有 ' + left + ' 家沒處理，請再執行一次（會接著做）');
   else { Logger.log('全部處理完'); if (apply) props.deleteProperty(doneKey); }
 }
+
+// 創創專用：用 META_TOKEN_創創（經緯 BM）匯入 Meta 廣告參考資料（metaTokenFor_ 會依帳號自動換 token）
+function importCcFromMetaPreview() { importMetaPerfRef_('創創', null, false); }
+function importCcFromMetaApply() { importMetaPerfRef_('創創', null, true); }
