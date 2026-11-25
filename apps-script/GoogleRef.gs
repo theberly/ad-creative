@@ -5,7 +5,11 @@ const GADS_EXPORT_ID = '1SgEyEyW-hQtVr4Bga7yKteDMUnFFhLVfpvrOBjpKhd8';
 function importGoogleRefPreview() { importGoogleRef_(false); }
 function importGoogleRefApply() { importGoogleRef_(true); }
 
-function importGoogleRef_(apply) {
+// 更新已匯入過的客戶：只換掉「程式匯入（Google 成效）」那幾列，手動加的參考資料不動
+function refreshGoogleRefPreview() { importGoogleRef_(false, true); }
+function refreshGoogleRefApply() { importGoogleRef_(true, true); }
+
+function importGoogleRef_(apply, refresh) {
   const tag = apply ? '' : '[預覽] ';
   const ev = SpreadsheetApp.openById(GADS_EXPORT_ID).getSheets()[0].getDataRange().getValues();
   const H = ev[0], c = function (k) { return H.indexOf(k); };
@@ -27,8 +31,11 @@ function importGoogleRef_(apply) {
     const mine = ads.filter(function (a) { return digits(a[c('帳戶 ID')]) === gid; });
     if (!mine.length) { Logger.log('— ' + name + '（' + gid + '）：匯出檔沒有 RSA'); return; }
     const sh = SpreadsheetApp.openById(workSheetIdOf_(name)).getSheetByName('參考資料');
-    const has = sh.getDataRange().getDisplayValues().slice(1).some(function (x) { return x[1] === 'Google' && /Google 成效/.test(x[7]); });
-    if (has) { Logger.log('— ' + name + '：已匯入過 Google 參考資料，略過'); return; }
+    const oldRows = [];
+    sh.getDataRange().getDisplayValues().forEach(function (x, i) { if (i > 0 && x[1] === 'Google' && /Google 成效/.test(x[7])) oldRows.push(i + 1); });
+    const has = oldRows.length > 0;
+    if (has && !refresh) { Logger.log('— ' + name + '：已匯入過 Google 參考資料，略過'); return; }
+    if (!has && refresh) { Logger.log('— ' + name + '：還沒匯入過 Google 參考資料，更新模式略過（要新匯入請用 importGoogleRef）'); return; }
 
     // 同樣文案合併
     const by = {};
@@ -53,7 +60,9 @@ function importGoogleRef_(apply) {
     });
     Logger.log(tag + '✓ ' + name + '（' + gid + '）：' + mine.length + ' 則廣告，合併後 ' + out.length + ' 則，成效好 ' + Object.keys(good).length + '（看' + (useConv ? '每次轉換成本' : '點擊率') + '）' +
       (out[0] ? '\n  例：' + out[0][0] + '｜' + out[0][5] + '\n  ' + String(out[0][3]).split('\n').slice(1, 4).join('／') : ''));
+    if (refresh) Logger.log(tag + '  舊的程式匯入 ' + oldRows.length + ' 列 → 換成 ' + out.length + ' 列');
     if (!apply) return;
+    if (refresh) oldRows.slice().reverse().forEach(function (rn) { sh.deleteRow(rn); });
     const start = sh.getLastRow() + 1;
     sh.getRange(start, 1, out.length, out[0].length).setValues(out).setWrap(true).setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
     sh.setRowHeights(start, out.length, 21);
